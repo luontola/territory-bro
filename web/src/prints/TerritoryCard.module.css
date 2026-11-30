@@ -8,7 +8,8 @@
     --qr-code-size: 15mm;
     display: grid;
     grid-template-columns: var(--minimap-size) calc(var(--map-width) - var(--minimap-size)) auto var(--minimap-size);
-    grid-template-rows: var(--minimap-size) auto 8mm;
+    /* minmax(0, 1fr) instead of auto, so that long addresses cannot make the card taller */
+    grid-template-rows: var(--minimap-size) minmax(0, 1fr) 8mm;
     grid-template-areas:
             "minimap header header number"
             "map map addresses addresses"
@@ -55,12 +56,23 @@
 
 .addresses {
     grid-area: addresses;
+    display: block;
+    /* FitTextElement makes the font smaller if the text doesn't fit */
+    overflow: hidden;
     white-space: pre-line;
+    overflow-wrap: anywhere;
     margin-left: 5mm;
     /* I can't figure out a way to vertically align the text when the QR code is present,
        so let's just have an empty row at the top to make the text tidier when the address
        has only one or two lines of text. */
     padding-top: 1.3em; /* the decimal is fine-tuned to have only a small gap between QR code and the text above it */
+}
+
+@media screen {
+    .addresses[data-overflow] {
+        /* warn that the text doesn't fit even with the smallest font size */
+        outline: 2px solid red;
+    }
 }
 
 .footer {

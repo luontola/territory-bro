@@ -8,6 +8,7 @@ import {RegionMapElement} from "./maps/RegionMap.ts";
 import {TerritoryListMapElement} from "./maps/TerritoryListMap.ts";
 import {TerritoryMapElement} from "./maps/TerritoryMap.ts";
 import {TerritoryMiniMapElement} from "./maps/TerritoryMiniMap.ts";
+import {FitTextElement} from "./prints/FitText.ts";
 import "ol/ol.css";
 import "purecss/build/pure.css";
 import "purecss/build/grids-responsive.css";
@@ -71,6 +72,7 @@ customElements.define('territory-list-map', TerritoryListMapElement);
 customElements.define('territory-mini-map', TerritoryMiniMapElement);
 customElements.define('neighborhood-map', NeighborhoodMapElement);
 customElements.define('region-map', RegionMapElement);
+customElements.define('fit-text', FitTextElement);
 
 // ### territory-bro.ui.layout ###
 

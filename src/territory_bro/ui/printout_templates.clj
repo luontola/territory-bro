@@ -77,7 +77,7 @@
                           :map-raster map-raster
                           :printout true}])]
 
-       [:div {:class (:addresses styles)}
+       [:fit-text {:class (:addresses styles)}
         (when qr-codes-allowed?
           [:div {:class (:qrCode styles)}
            (territory-qr-code territory)])
