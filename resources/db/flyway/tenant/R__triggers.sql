@@ -1,5 +1,11 @@
 -- territory
 
+create or replace trigger territory_0_normalize_meta
+    before insert or update
+    on territory
+    for each row
+execute function ${masterSchema}.normalize_territory_meta();
+
 create or replace trigger territory_1_simplify
     before insert or update
     on territory

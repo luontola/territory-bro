@@ -252,6 +252,11 @@
                 (is (= after-wkt (-> (gis-db/get-changes conn) last :gis-change/new :location))
                     "the simplification happens before appending to gis_change_log")))))))))
 
+(defn- insert-territory-with-meta! [conn id meta-json]
+  (db/execute-one! conn ["INSERT INTO territory (id, number, meta, location)
+                          VALUES (?, '123', ?::jsonb, ST_Multi(ST_GeomFromText(?)))"
+                         id meta-json testdata/wkt-multi-polygon]))
+
 (deftest territory-meta-written-as-json-string-test
   ;; QGIS may write the jsonb meta column as a JSON string "{}" instead of a JSON object {}.
   ;; In production this blocked the GIS change log processing for all congregations.
@@ -262,9 +267,7 @@
                        (:meta (db/execute-one! conn ["SELECT meta FROM territory WHERE id = ?" territory-id])))]
 
         (testing "insert"
-          (db/execute-one! conn ["INSERT INTO territory (id, number, meta, location)
-                                  VALUES (?, '123', '\"{\\\"foo\\\": \\\"bar\\\"}\"'::jsonb, ST_Multi(ST_GeomFromText(?)))"
-                                 territory-id testdata/wkt-multi-polygon])
+          (insert-territory-with-meta! conn territory-id "\"{\\\"foo\\\": \\\"bar\\\"}\"")
           (is (= {:foo "bar"} (get-meta))
               "meta is stored as a JSON object")
           (is (= {:foo "bar"} (-> (gis-db/next-unprocessed-change conn) :gis-change/new :meta))
@@ -276,7 +279,20 @@
           (is (= {:foo "gazonk"} (get-meta))
               "meta is stored as a JSON object")
           (is (= {:foo "gazonk"} (-> (gis-db/get-changes conn) last :gis-change/new :meta))
-              "the change log can be read"))))))
+              "the change log can be read")))))
+
+  (testing "rejects a JSON string which is not valid JSON"
+    (with-open [conn (db/get-tenant-connection test-schema)]
+      (jdbc/with-transaction [conn conn {:rollback-only true}]
+        (is (thrown-with-msg? PSQLException #"territory\.meta must be a JSON object, but it was a string that is not valid JSON: not json"
+                              (insert-territory-with-meta! conn (random-uuid) "\"not json\""))))))
+
+  (doseq [meta-json ["[]" "42" "null" "\"[]\"" "\"\\\"{}\\\"\""]]
+    (testing (str "rejects non-object value " meta-json)
+      (with-open [conn (db/get-tenant-connection test-schema)]
+        (jdbc/with-transaction [conn conn {:rollback-only true}]
+          (is (thrown-with-msg? PSQLException #"violates check constraint \"meta_is_object\""
+                                (insert-territory-with-meta! conn (random-uuid) meta-json))))))))
 
 (deftest gis-change-log-test
   (with-open [conn (db/get-tenant-connection test-schema)]

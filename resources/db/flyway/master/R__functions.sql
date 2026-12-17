@@ -176,3 +176,22 @@ begin
     return new;
 end
 $$ language plpgsql;
+
+
+create or replace function normalize_territory_meta() returns trigger as
+$$
+begin
+    -- Some GIS clients may write the jsonb column as a JSON string "{}" instead of a JSON object {}.
+    -- The check constraint will reject all other non-object values.
+    if jsonb_typeof(new.meta) = 'string' then
+        begin
+            new.meta := (new.meta #>> '{}')::jsonb;
+        exception
+            when invalid_text_representation then
+                raise exception 'territory.meta must be a JSON object, but it was a string that is not valid JSON: %',
+                    new.meta #>> '{}';
+        end;
+    end if;
+    return new;
+end
+$$ language plpgsql;
