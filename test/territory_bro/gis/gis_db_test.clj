@@ -252,6 +252,32 @@
                 (is (= after-wkt (-> (gis-db/get-changes conn) last :gis-change/new :location))
                     "the simplification happens before appending to gis_change_log")))))))))
 
+(deftest territory-meta-written-as-json-string-test
+  ;; QGIS may write the jsonb meta column as a JSON string "{}" instead of a JSON object {}.
+  ;; In production this blocked the GIS change log processing for all congregations.
+  (with-open [conn (db/get-tenant-connection test-schema)]
+    (jdbc/with-transaction [conn conn {:rollback-only true}]
+      (let [territory-id (random-uuid)
+            get-meta (fn []
+                       (:meta (db/execute-one! conn ["SELECT meta FROM territory WHERE id = ?" territory-id])))]
+
+        (testing "insert"
+          (db/execute-one! conn ["INSERT INTO territory (id, number, meta, location)
+                                  VALUES (?, '123', '\"{\\\"foo\\\": \\\"bar\\\"}\"'::jsonb, ST_Multi(ST_GeomFromText(?)))"
+                                 territory-id testdata/wkt-multi-polygon])
+          (is (= {:foo "bar"} (get-meta))
+              "meta is stored as a JSON object")
+          (is (= {:foo "bar"} (-> (gis-db/next-unprocessed-change conn) :gis-change/new :meta))
+              "the change log can be read"))
+
+        (testing "update"
+          (db/execute-one! conn ["UPDATE territory SET meta = '\"{\\\"foo\\\": \\\"gazonk\\\"}\"'::jsonb WHERE id = ?"
+                                 territory-id])
+          (is (= {:foo "gazonk"} (get-meta))
+              "meta is stored as a JSON object")
+          (is (= {:foo "gazonk"} (-> (gis-db/get-changes conn) last :gis-change/new :meta))
+              "the change log can be read"))))))
+
 (deftest gis-change-log-test
   (with-open [conn (db/get-tenant-connection test-schema)]
     (jdbc/with-transaction [conn conn {:rollback-only true}]
