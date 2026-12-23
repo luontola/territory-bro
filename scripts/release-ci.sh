@@ -4,29 +4,34 @@ set -euo pipefail
 DEFAULT_TAG=$(date +%Y-%m-%d)
 TAG="${1:-$DEFAULT_TAG}"
 echo TAG="$TAG"
-set -x
 
-docker pull "luontola/territory-bro:ci"
+(
+  set -x
+  docker pull "luontola/territory-bro:ci"
+)
 
-{ set +x; } 2>/dev/null
+echo
+echo "==== Inspecting the latest CI build's commit ===="
 GIT_COMMIT=$(docker inspect "luontola/territory-bro:ci" | jq -r '.[0].Config.Env[] | select(startswith("GIT_COMMIT=")) | split("=")[1]')
-set -x
+(
+  set -x
+  git log -1 "$GIT_COMMIT"
+)
 
-git log -1 "$GIT_COMMIT"
-
-{ set +x; } 2>/dev/null
 echo
-echo "Checking Docker Hub access..."
-set -x
-docker login
+echo "==== Checking Docker Hub access ===="
+(
+  set -x
+  docker login
+)
 
-{ set +x; } 2>/dev/null
 echo
-echo "Checking GitHub access..."
-set -x
-git push --dry-run origin "$GIT_COMMIT:refs/tags/$TAG"
+echo "==== Checking GitHub access ===="
+(
+  set -x
+  git push --dry-run origin "$GIT_COMMIT:refs/tags/$TAG"
+)
 
-{ set +x; } 2>/dev/null
 echo
 echo "================================================================================================="
 echo "    Ready to create release $TAG out of commit $GIT_COMMIT"
