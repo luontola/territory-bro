@@ -14,6 +14,10 @@ set -x
 
 git log -1 "$GIT_COMMIT"
 
+# check the login sessions before any mutations
+docker login
+git push --dry-run origin "$GIT_COMMIT:refs/tags/$TAG"
+
 { set +x; } 2>/dev/null
 echo
 echo "================================================================================================="
@@ -32,11 +36,9 @@ ARG RELEASE_VERSION
 ENV RELEASE_VERSION=\$RELEASE_VERSION
 EOF
 
-git tag "$TAG" "$GIT_COMMIT"
-
 docker tag "luontola/territory-bro:latest" "luontola/territory-bro:$TAG"
-
 docker push "luontola/territory-bro:$TAG"
 docker push "luontola/territory-bro:latest"
 
+git tag "$TAG" "$GIT_COMMIT"
 git push origin "$TAG"
