@@ -14,8 +14,16 @@ set -x
 
 git log -1 "$GIT_COMMIT"
 
-# check the login sessions before any mutations
+{ set +x; } 2>/dev/null
+echo
+echo "Checking Docker Hub access..."
+set -x
 docker login
+
+{ set +x; } 2>/dev/null
+echo
+echo "Checking GitHub access..."
+set -x
 git push --dry-run origin "$GIT_COMMIT:refs/tags/$TAG"
 
 { set +x; } 2>/dev/null
